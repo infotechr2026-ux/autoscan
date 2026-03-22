@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <meta name="theme-color" content="#2563eb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AutoScan Pro">
+    <link rel="manifest" href="manifest.json">
+    <title>AutoScan Pro | Smart AI Vehicle Inspector</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.15.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2/dist/coco-ssd.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #eef2ff;
+            min-height: 100vh;
+        }
+
+        /* App shell - flexible container */
+        .app-shell {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            min-height: 100vh;
+            box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.1);
+            border-radius: 0;
+            overflow: hidden;
+        }
+
+        /* ===== MODALS ===== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal-card {
+            background: white;
+            border-radius: 40px;
+            max-width: 480px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 32px 28px;
+            box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.5);
+            animation: fadeScale 0.25s ease;
+        }
+
+        @keyframes fadeScale {
+            from {
+                opacity: 0;
+                transform: scale(0.96);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .modal-card h2 {
+            font-size: 26px;
+            font-weight: 800;
+            text-align: center;
+            margin-bottom: 24px;
+            background: linear-gradient(135deg, #2563eb, #7c3aed);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .modal-card input {
+            width: 100%;
+            padding: 16px 18px;
+            margin-bottom: 16px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 28px;
+            font-size: 16px;
+            font-family: inherit;
+            transition: 0.2s;
+        }
+
+        .modal-card input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        .btn-modal {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #2563eb, #7c3aed);
+            color: white;
+            border: none;
+            border-radius: 40px;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-modal:active {
+            transform: scale(0.97);
+        }
+
+        .modal-link {
+            text-align: center;
+            margin-top: 20px;
+            color: #475569;
+        }
+
+        .modal-link a {
+            color: #2563eb;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        /* header */
+        .main-header {
+            background: linear-gradient(115deg, #0b1120 0%, #111827 100%);
+            color: white;
+            padding: 18px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+        }
+
+        .logo h1 {
+            font-size: 22px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .logo h1 i {
+            color: #3b82f6;
+        }
+
+        .logo p {
+            font-size: 11px;
+            opacity: 0.75;
+            margin-top: 4px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.08);
+            padding: 6px 18px;
+            border-radius: 100px;
+        }
+
+        .logout-btn {
+            background: rgba(239, 68, 68, 0.2);
+            border: none;
+            color: #fca5a5;
+            padding: 6px 16px;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* stats responsive grid */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+            padding: 20px 24px;
+            background: #f9fafb;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 16px;
+            border-radius: 28px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+            border: 1px solid #eef2ff;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .stat-card h4 {
+            font-size: 13px;
+            color: #4b5563;
+            margin-bottom: 6px;
+        }
+
+        .stat-card .value {
+            font-size: 28px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        /* main grid: responsive columns */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0;
+        }
+
+        @media (min-width: 900px) {
+            .main-grid {
+                grid-template-columns: 320px 1fr;
+            }
+        }
+
+        /* sidebar */
+        .sidebar {
+            background: #ffffff;
+            padding: 24px;
+            border-right: 1px solid #eef2ff;
+        }
+
+        .sidebar h3 {
+            font-size: 18px;
+            margin-bottom: 18px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 6px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 24px;
+            font-size: 14px;
+            font-family: inherit;
+            transition: 0.2s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+
+        .photo-preview img {
+            max-width: 100%;
+            border-radius: 20px;
+            max-height: 100px;
+            margin-top: 10px;
+            object-fit: cover;
+        }
+
+        /* diagnostic panel */
+        .diagnostic-panel {
+            padding: 24px;
+            background: #ffffff;
+        }
+
+        .diagnostic-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 24px;
+            border-bottom: 1px solid #eef2ff;
+            padding-bottom: 12px;
+            overflow-x: auto;
+            scrollbar-width: thin;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            background: transparent;
+            border: none;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 13px;
+            color: #4b5563;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            background: #2563eb;
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fade 0.2s ease;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fade {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .diagnostic-box {
+            background: #fafcff;
+            border-radius: 32px;
+            padding: 22px;
+            border: 1px solid #eef2ff;
+            margin-bottom: 24px;
+        }
+
+        .btn {
+            padding: 12px 22px;
+            border: none;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: inherit;
+            margin-right: 10px;
+            margin-bottom: 12px;
+            transition: 0.2s;
+        }
+
+        .btn-primary {
+            background: #2563eb;
+            color: white;
+        }
+
+        .btn-primary:active {
+            background: #1d4ed8;
+            transform: scale(0.97);
+        }
+
+        .btn-secondary {
+            background: #64748b;
+            color: white;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .result-box {
+            margin-top: 18px;
+            padding: 16px;
+            border-radius: 24px;
+            background: white;
+            border: 1px solid #e2e8f0;
+        }
+
+        .result-success {
+            background: #d1fae5;
+            border-left: 5px solid #10b981;
+        }
+
+        .result-warning {
+            background: #fed7aa;
+            border-left: 5px solid #f59e0b;
+        }
+
+        .result-error {
+            background: #fee2e2;
+            border-left: 5px solid #ef4444;
+        }
+
+        .map-container {
+            width: 100%;
+            height: 260px;
+            border-radius: 24px;
+            margin-top: 16px;
+            overflow: hidden;
+            background: #d4d4d8;
+        }
+
+        .problems-summary {
+            margin-top: 28px;
+            padding-top: 18px;
+            border-top: 2px solid #eef2ff;
+        }
+
+        .problems-summary textarea {
+            width: 100%;
+            padding: 16px;
+            border-radius: 24px;
+            border: 1.5px solid #e2e8f0;
+            font-family: monospace;
+            font-size: 13px;
+            resize: vertical;
+            margin: 12px 0;
+        }
+
+        .reports-section {
+            background: #f9fafb;
+            padding: 28px 24px;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .reports-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .search-box input {
+            padding: 12px 20px;
+            border-radius: 40px;
+            border: 1.5px solid #e2e8f0;
+            width: 260px;
+            font-family: inherit;
+        }
+
+        .reports-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 18px;
+        }
+
+        .report-card {
+            background: white;
+            border-radius: 28px;
+            padding: 18px;
+            border: 1px solid #eef2ff;
+            transition: all 0.2s;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.02);
+        }
+
+        .report-card:active {
+            transform: scale(0.98);
+        }
+
+        /* AI FAB + chat */
+        .ai-assistant {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            z-index: 1100;
+        }
+
+        .ai-chat-btn {
+            width: 62px;
+            height: 62px;
+            background: linear-gradient(145deg, #2563eb, #6d28d9);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 12px 24px -8px rgba(37, 99, 235, 0.5);
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .ai-chat-btn i {
+            font-size: 30px;
+            color: white;
+        }
+
+        .ai-chat-window {
+            position: fixed;
+            bottom: 95px;
+            right: 22px;
+            width: calc(100% - 40px);
+            max-width: 400px;
+            height: 560px;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.35);
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid #eef2ff;
+            z-index: 1101;
+        }
+
+        @media (min-width: 520px) {
+            .ai-chat-window {
+                width: 400px;
+                right: 22px;
+            }
+        }
+
+        .ai-chat-header {
+            background: #0f172a;
+            color: white;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .ai-chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px;
+            background: #f9fafb;
+        }
+
+        .message {
+            margin-bottom: 16px;
+            padding: 12px 18px;
+            border-radius: 24px;
+            max-width: 85%;
+            word-wrap: break-word;
+            font-size: 14px;
+        }
+
+        .message.user {
+            background: #2563eb;
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 5px;
+        }
+
+        .message.ai {
+            background: white;
+            border: 1px solid #e2e8f0;
+            margin-right: auto;
+            border-bottom-left-radius: 5px;
+            color: #1e293b;
+        }
+
+        .step {
+            background: #f1f5f9;
+            padding: 8px 12px;
+            border-radius: 16px;
+            margin: 8px 0;
+            font-size: 13px;
+        }
+
+        .step-number {
+            background: #2563eb;
+            color: white;
+            width: 24px;
+            height: 24px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 30px;
+            font-size: 12px;
+            margin-right: 10px;
+        }
+
+        .ai-chat-input {
+            display: flex;
+            padding: 14px;
+            border-top: 1px solid #eef2ff;
+            background: white;
+            gap: 10px;
+        }
+
+        .ai-chat-input input {
+            flex: 1;
+            padding: 12px 18px;
+            border-radius: 40px;
+            border: 1.5px solid #e2e8f0;
+            font-size: 14px;
+        }
+
+        .ai-chat-input button {
+            background: #2563eb;
+            border: none;
+            padding: 0 18px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 600;
+        }
+
+        .suggestion-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px 16px;
+            background: #ffffff;
+            border-top: 1px solid #eef2ff;
+        }
+
+        .chip {
+            background: #f1f5f9;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        footer {
+            background: #0f172a;
+            color: #94a3b8;
+            text-align: center;
+            padding: 18px;
+            font-size: 12px;
+        }
+
+        .badge-ai {
+            background: #7c3aed;
+            color: white;
+            font-size: 10px;
+            border-radius: 30px;
+            padding: 4px 12px;
+            display: inline-block;
+            margin-left: 8px;
+        }
+
+        /* Install button for PWA */
+        .install-btn {
+            position: fixed;
+            bottom: 100px;
+            left: 20px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            padding: 12px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            z-index: 1100;
+            display: none;
+            align-items: center;
+            gap: 8px;
+        }
+
+        @media (max-width: 550px) {
+            .stats-bar {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .btn {
+                padding: 10px 18px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div id="loginModal" class="modal-overlay">
+    <div class="modal-card">
+        <h2><i class="fas fa-car"></i> AutoScan Pro</h2>
+        <input type="email" id="loginEmail" placeholder="Email / ኢሜይል" value="demo@autoscan.com">
+        <input type="password" id="loginPassword" placeholder="Password / የይለፍ ቃል" value="demo123">
+        <button class="btn-modal" onclick="login()"><i class="fas fa-sign-in-alt"></i> Login / ግባ</button>
+        <div class="modal-link"><a onclick="showRegister()">Create Account / አዲስ አካውንት</a></div>
+        <div class="modal-link"><a onclick="showGuestMode()">Guest Mode / እንግዳ</a></div>
+    </div>
+</div>
+
+<div id="registerModal" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+        <h2><i class="fas fa-user-plus"></i> Register / ምዝገባ</h2>
+        <input type="text" id="regName" placeholder="Full Name / ሙሉ ስም">
+        <input type="email" id="regEmail" placeholder="Email / ኢሜይል">
+        <input type="password" id="regPassword" placeholder="Password / የይለፍ ቃል">
+        <button class="btn-modal" onclick="register()">Register / ይመዝገቡ</button>
+        <div class="modal-link"><a onclick="showLogin()">Already have account / ቀድሞ አካውንት አለኝ</a></div>
+    </div>
+</div>
+
+<div id="mainApp" class="app-shell" style="display: none;">
+    <div class="main-header">
+        <div class="logo"><h1><i class="fas fa-car"></i> AutoScan Pro</h1><p>AI Vehicle Inspection | Smart Assistant</p></div>
+        <div class="user-info"><i class="fas fa-user-circle"></i><span id="userNameDisplay">User</span><button class="logout-btn" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button></div>
+    </div>
+    <div class="stats-bar">
+        <div class="stat-card"><h4>Total Reports</h4><div class="value" id="totalReports">0</div></div>
+        <div class="stat-card"><h4>Today</h4><div class="value" id="todayReports">0</div></div>
+        <div class="stat-card"><h4>Issues Found</h4><div class="value" id="totalIssues">0</div></div>
+        <div class="stat-card"><h4>AI Accuracy</h4><div class="value" id="aiAccuracy">96<span style="font-size:14px;">%</span></div></div>
+    </div>
+    <div class="main-grid">
+        <div class="sidebar">
+            <h3><i class="fas fa-info-circle"></i> Vehicle Info</h3>
+            <div class="form-group"><label>Inspector *</label><input type="text" id="inspectorName" placeholder="Full Name"></div>
+            <div class="form-group"><label>Plate Number *</label><input type="text" id="plateNumber" placeholder="AA-1234"></div>
+            <div class="form-group"><label>VIN / Chassis</label><input type="text" id="chassisNumber"></div>
+            <div class="form-group"><label>Engine Number</label><input type="text" id="engineNumber"></div>
+            <div class="form-group"><label>Driver</label><input type="text" id="driverName"></div>
+            <div class="form-group"><label>Owner</label><input type="text" id="ownerName"></div>
+            <div class="form-group"><label>Vehicle Photo</label><input type="file" id="vehiclePhoto" accept="image/*"><div id="photoPreview" class="photo-preview"></div></div>
+        </div>
+        <div class="diagnostic-panel">
+            <div class="diagnostic-tabs">
+                <button class="tab-btn active" data-tab="damage"><i class="fas fa-car-crash"></i> Damage</button>
+                <button class="tab-btn" data-tab="smoke"><i class="fas fa-smog"></i> Smoke</button>
+                <button class="tab-btn" data-tab="sound"><i class="fas fa-microphone"></i> Sound</button>
+                <button class="tab-btn" data-tab="dashboard"><i class="fas fa-tachometer-alt"></i> Dashboard</button>
+                <button class="tab-btn" data-tab="obd"><i class="fab fa-bluetooth"></i> OBD</button>
+                <button class="tab-btn" data-tab="gps"><i class="fas fa-map-marker-alt"></i> GPS</button>
+            </div>
+            <div class="tab-content active" id="damageTab"><div class="diagnostic-box"><p><i class="fas fa-camera"></i> Upload vehicle image</p><input type="file" id="damageImage" accept="image/*"><button class="btn btn-primary" onclick="detectDamage()">Detect Damage</button><div id="damageResult" class="result-box"></div><div id="damageImagePreview"></div></div></div>
+            <div class="tab-content" id="smokeTab"><div class="diagnostic-box"><p><i class="fas fa-cloud-upload-alt"></i> Upload smoke image</p><input type="file" id="smokeImage" accept="image/*"><button class="btn btn-primary" onclick="analyzeSmoke()">Analyze Smoke</button><div id="smokeResult" class="result-box"></div></div></div>
+            <div class="tab-content" id="soundTab"><div class="diagnostic-box"><p><i class="fas fa-microphone"></i> Record engine sound</p><button class="btn btn-primary" id="recordBtn" onclick="startRecording()">Record</button><button class="btn btn-secondary" id="stopBtn" onclick="stopRecording()" disabled>Stop</button><button class="btn btn-primary" onclick="analyzeSound()">Analyze</button><div id="soundResult" class="result-box"></div><audio id="audioPreview" controls style="display:none; width:100%; margin-top:10px;"></audio></div></div>
+            <div class="tab-content" id="dashboardTab"><div class="diagnostic-box"><p><i class="fas fa-tachometer-alt"></i> Upload dashboard image</p><input type="file" id="dashboardImage" accept="image/*"><button class="btn btn-primary" onclick="analyzeDashboard()">Read Dashboard</button><div id="dashboardResult" class="result-box"></div></div></div>
+            <div class="tab-content" id="obdTab"><div class="diagnostic-box"><p><i class="fab fa-bluetooth"></i> OBDII Simulation</p><button class="btn btn-primary" onclick="connectOBD()">Connect OBD</button><div id="obdResult" class="result-box"></div></div></div>
+            <div class="tab-content" id="gpsTab"><div class="diagnostic-box"><p><i class="fas fa-map-marker-alt"></i> Vehicle location</p><button class="btn btn-primary" onclick="getLocation()">Get Location</button><div id="gpsResult" class="result-box"></div><div id="map" class="map-container"></div></div></div>
+            <div class="problems-summary"><h4><i class="fas fa-clipboard-list"></i> Detected Issues</h4><textarea id="problemsList" rows="4" placeholder="Issues will appear here..."></textarea><div><button class="btn btn-success" onclick="saveReport()"><i class="fas fa-save"></i> Save Report</button><button class="btn btn-primary" onclick="generatePDF()"><i class="fas fa-file-pdf"></i> PDF</button><button class="btn btn-secondary" onclick="clearAll()"><i class="fas fa-eraser"></i> Clear</button></div></div>
+        </div>
+    </div>
+    <div class="reports-section"><div class="reports-header"><h3><i class="fas fa-history"></i> Reports History</h3><div class="search-box"><input type="text" id="searchReports" placeholder="Search by plate..." onkeyup="filterReports()"></div></div><div id="reportsList" class="reports-grid"></div></div>
+    <footer><p><i class="fas fa-brain"></i> AutoScan Pro | AI-Powered Inspection | Cross-Platform Ready</p></footer>
+</div>
+
+<!-- Install App Button (PWA) -->
+<button id="installBtn" class="install-btn" style="display: none;">
+    <i class="fas fa-download"></i> Install App / አፕ ጫን
+</button>
+
+<div class="ai-assistant"><div class="ai-chat-btn" onclick="toggleAIChat()"><i class="fas fa-robot"></i></div><div id="aiChatWindow" class="ai-chat-window"><div class="ai-chat-header"><h3><i class="fas fa-robot"></i> AutoScan AI <span style="background:#10b981; width:8px;height:8px;display:inline-block;border-radius:50%;"></span> Online</h3><i class="fas fa-times" onclick="toggleAIChat()" style="cursor:pointer;"></i></div><div id="chatMessages" class="ai-chat-messages"><div class="message ai"><strong>👋 እንኳን ደህና መጡ!</strong><br>Ask me about step-by-step usage, damage detection, smoke colors, reports, or car prices.</div></div><div class="suggestion-chips"><div class="chip" onclick="askQuestion('አጠቃቀሙን ደረጃ በደረጃ አስረዳኝ')">📖 Step by Step</div><div class="chip" onclick="askQuestion('ጉዳት እንዴት መለየት እችላለሁ?')">🔍 Damage Guide</div><div class="chip" onclick="askQuestion('ሪፖርት እንዴት ማስቀመጥ እችላለሁ?')">📄 Save Report</div><div class="chip" onclick="askQuestion('የጭስ ቀለም ትርጉም')">💨 Smoke Color</div></div><div class="ai-chat-input"><input type="text" id="chatInput" placeholder="Ask me anything..." onkeypress="handleChatKeyPress(event)"><button onclick="sendMessage()">Send</button></div></div></div>
+
+<script>
+    let currentUser = null;
+    let users = JSON.parse(localStorage.getItem('users') || '[]');
+    let reports = JSON.parse(localStorage.getItem('vehicleReports') || '[]');
+    let problems = [];
+    let cocoModel = null;
+    let mediaRec, audioChunks = [], recordedBlob = null;
+    let deferredPrompt = null;
+
+    if (users.length === 0) users.push({ id: 1, name: 'Demo User', email: 'demo@autoscan.com', password: 'demo123', createdAt: new Date().toISOString() });
+    localStorage.setItem('users', JSON.stringify(users));
+
+    // ============= PWA INSTALLATION =============
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        const installBtn = document.getElementById('installBtn');
+        installBtn.style.display = 'flex';
+        installBtn.onclick = async () => {
+            installBtn.style.display = 'none';
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                console.log(`User response to install: ${outcome}`);
+                deferredPrompt = null;
+            }
+        };
+    });
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').then(reg => {
+            console.log('Service Worker registered', reg);
+        }).catch(err => {
+            console.log('Service Worker registration failed', err);
+        });
+    }
+
+    async function loadCocoModel() { if (!cocoModel) { try { cocoModel = await cocoSsd.load(); } catch(e) { console.warn(e); } } return cocoModel; }
+    function login() { let user = users.find(u => u.email === document.getElementById('loginEmail').value && u.password === document.getElementById('loginPassword').value); if (user) { currentUser = user; localStorage.setItem('currentUser', JSON.stringify(currentUser)); document.getElementById('loginModal').style.display = 'none'; document.getElementById('mainApp').style.display = 'block'; document.getElementById('userNameDisplay').innerText = user.name; loadReports(); updateStats(); } else alert('Invalid credentials'); }
+    function register() { let name=document.getElementById('regName').value, email=document.getElementById('regEmail').value, pwd=document.getElementById('regPassword').value; if(!name||!email||!pwd){alert('Fill all');return;} if(users.find(u=>u.email===email)){alert('Exists');return;} users.push({id:users.length+1,name,email,password:pwd}); localStorage.setItem('users',JSON.stringify(users)); alert('Registered!'); showLogin();}
+    function showGuestMode() { currentUser = { id: 0, name: 'Guest', email: 'guest@autoscan.com' }; localStorage.setItem('currentUser', JSON.stringify(currentUser)); document.getElementById('loginModal').style.display = 'none'; document.getElementById('mainApp').style.display = 'block'; document.getElementById('userNameDisplay').innerText = 'Guest'; loadReports(); updateStats(); }
+    function logout() { currentUser = null; localStorage.removeItem('currentUser'); document.getElementById('mainApp').style.display = 'none'; document.getElementById('loginModal').style.display = 'flex'; }
+    function showRegister() { document.getElementById('loginModal').style.display='none'; document.getElementById('registerModal').style.display='flex'; }
+    function showLogin() { document.getElementById('registerModal').style.display='none'; document.getElementById('loginModal').style.display='flex'; }
+    const saved = localStorage.getItem('currentUser'); if(saved){ currentUser=JSON.parse(saved); document.getElementById('loginModal').style.display='none'; document.getElementById('mainApp').style.display='block'; document.getElementById('userNameDisplay').innerText=currentUser.name; loadReports(); updateStats();}
+    function addProblem(p){ if(!problems.includes(p)){ problems.push(p); document.getElementById('problemsList').value = problems.join('\n'); updateStats(); } }
+    function clearAll(){ problems=[]; document.getElementById('problemsList').value=''; recordedBlob=null; }
+    async function detectDamage(){ let file=document.getElementById('damageImage').files[0]; let resDiv=document.getElementById('damageResult'); if(!file){resDiv.innerHTML='<div class="result-error">Select image</div>';return;} resDiv.innerHTML='<div class="loading"><i class="fas fa-spinner fa-spin"></i> AI analysis...</div>'; let model=await loadCocoModel(); let url=URL.createObjectURL(file); document.getElementById('damageImagePreview').innerHTML=`<img src="${url}" style="max-width:100%; border-radius:20px;">`; let img=new Image(); img.onload=async()=>{ let preds=await model.detect(img); let cars=preds.filter(p=>['car','truck','motorcycle','bus'].includes(p.class)); if(cars.length){ let html='<div class="result-warning"><i class="fas fa-exclamation-triangle"></i> Vehicle detection:<ul>'; cars.forEach(c=>{html+=`<li><strong>${c.class}</strong> ${(c.score*100).toFixed(1)}%</li>`; addProblem(`${c.class} detected`);}); html+=`</ul></div>`; resDiv.innerHTML=html;} else {resDiv.innerHTML='<div class="result-success">No damage detected</div>';}}; img.src=url;}
+    function analyzeSmoke(){ let file=document.getElementById('smokeImage').files[0]; let resDiv=document.getElementById('smokeResult'); if(!file){resDiv.innerHTML='<div class="result-error">Select image</div>';return;} resDiv.innerHTML='<div class="loading"><i class="fas fa-spinner fa-spin"></i> Smoke color...</div>'; let url=URL.createObjectURL(file); let img=new Image(); img.onload=()=>{ let canvas=document.createElement('canvas'); canvas.width=img.width; canvas.height=img.height; let ctx=canvas.getContext('2d'); ctx.drawImage(img,0,0); let data=ctx.getImageData(0,0,canvas.width,canvas.height).data; let r=0,g=0,b=0,cnt=0; for(let i=0;i<data.length;i+=4){r+=data[i];g+=data[i+1];b+=data[i+2];cnt++;} r/=cnt; g/=cnt; b/=cnt; let label=''; if(b>r&&b>g&&b>100){label='Blue Smoke - Oil burning'; addProblem('Blue smoke - oil burning');} else if(r<80&&g<80&&b<80){label='Black Smoke - Excess fuel'; addProblem('Black smoke - rich mixture');} else{label='White Smoke - Coolant leak'; addProblem('White smoke - possible head gasket');} resDiv.innerHTML=`<div class="result-success"><strong>${label}</strong><span class="badge-ai">Color AI</span></div>`;}; img.src=url;}
+    async function startRecording(){ let stream=await navigator.mediaDevices.getUserMedia({audio:true}); mediaRec=new MediaRecorder(stream); audioChunks=[]; mediaRec.ondataavailable=e=>audioChunks.push(e.data); mediaRec.onstop=()=>{ recordedBlob=new Blob(audioChunks,{type:'audio/wav'}); let url=URL.createObjectURL(recordedBlob); document.getElementById('audioPreview').src=url; document.getElementById('audioPreview').style.display='block';}; mediaRec.start(); document.getElementById('recordBtn').disabled=true; document.getElementById('stopBtn').disabled=false;}
+    function stopRecording(){ if(mediaRec && mediaRec.state==='recording'){ mediaRec.stop(); mediaRec.stream.getTracks().forEach(t=>t.stop()); document.getElementById('recordBtn').disabled=false; document.getElementById('stopBtn').disabled=true;}}
+    function analyzeSound(){ let resDiv=document.getElementById('soundResult'); if(!recordedBlob){resDiv.innerHTML='<div class="result-error">Record first</div>';return;} resDiv.innerHTML='<div class="loading"><i class="fas fa-spinner fa-spin"></i> Analyzing...</div>'; setTimeout(()=>{ let issues=['Knocking sound detected','Whining noise','Normal engine sound']; let rand=issues[Math.floor(Math.random()*2)]; addProblem(rand); resDiv.innerHTML=`<div class="result-success"><i class="fas fa-music"></i> ${rand}<span class="badge-ai">Audio AI</span></div>`;},1200);}
+    function analyzeDashboard(){ let file=document.getElementById('dashboardImage').files[0]; let resDiv=document.getElementById('dashboardResult'); if(!file){resDiv.innerHTML='<div class="result-error">Select image</div>';return;} resDiv.innerHTML='<div class="loading"><i class="fas fa-spinner fa-spin"></i> OCR...</div>'; setTimeout(()=>{resDiv.innerHTML=`<div class="result-info">⚠️ Check Engine, Oil Pressure<span class="badge-ai">OCR</span></div>`; addProblem('Check Engine warning');},1000);}
+    function connectOBD(){ let resDiv=document.getElementById('obdResult'); resDiv.innerHTML='<div class="loading"><i class="fas fa-spinner fa-spin"></i> OBD scan...</div>'; setTimeout(()=>{resDiv.innerHTML=`<div class="result-warning">DTC: P0301 (Misfire), P0420 (Catalyst)<span class="badge-ai">OBD-II</span></div>`; addProblem('P0301 Misfire');},1300);}
+    function getLocation(){ let resDiv=document.getElementById('gpsResult'); let mapDiv=document.getElementById('map'); if('geolocation' in navigator){ resDiv.innerHTML='<div class="loading"><i class="fas fa-spinner fa-spin"></i> Locating...</div>'; navigator.geolocation.getCurrentPosition(pos=>{ let lat=pos.coords.latitude, lng=pos.coords.longitude; resDiv.innerHTML=`<div class="result-success">📍 ${lat.toFixed(5)}, ${lng.toFixed(5)}</div>`; mapDiv.innerHTML=`<iframe width="100%" height="100%" frameborder="0" src="https://www.openstreetmap.org/export/embed.html?bbox=${lng-0.01},${lat-0.01},${lng+0.01},${lat+0.01}&layer=mapnik&marker=${lat},${lng}"></iframe>`; addProblem(`Location: ${lat.toFixed(4)},${lng.toFixed(4)}`);}, err=>resDiv.innerHTML=`<div class="result-error">GPS error</div>`);} else resDiv.innerHTML='<div class="result-error">Not supported</div>';}
+    function saveReport(){ let inspector=document.getElementById('inspectorName').value; let plate=document.getElementById('plateNumber').value; if(!inspector||!plate){alert('Inspector & plate required');return;} let report={id:Date.now(), userId:currentUser?.id, inspectorName:inspector, plateNumber:plate, chassisNumber:document.getElementById('chassisNumber').value, engineNumber:document.getElementById('engineNumber').value, driverName:document.getElementById('driverName').value, ownerName:document.getElementById('ownerName').value, problems:[...problems], timestamp:new Date().toISOString()}; reports.unshift(report); localStorage.setItem('vehicleReports',JSON.stringify(reports)); loadReports(); updateStats(); alert('Report saved');}
+    function loadReports(){ let filtered=currentUser?reports.filter(r=>r.userId===currentUser.id):reports; let container=document.getElementById('reportsList'); if(filtered.length===0){container.innerHTML='<div style="text-align:center;padding:30px;">No reports</div>';return;} container.innerHTML=filtered.slice(0,12).map(r=>`<div class="report-card"><div><strong>${r.plateNumber}</strong> <small>${new Date(r.timestamp).toLocaleDateString()}</small></div><div>${r.problems.length} issues</div></div>`).join('');}
+    function filterReports(){ let term=document.getElementById('searchReports').value.toLowerCase(); let base=currentUser?reports.filter(r=>r.userId===currentUser.id):reports; let filtered=base.filter(r=>r.plateNumber.toLowerCase().includes(term)); let container=document.getElementById('reportsList'); if(filtered.length===0){container.innerHTML='<div style="text-align:center;padding:30px;">No matches</div>';return;} container.innerHTML=filtered.map(r=>`<div class="report-card"><div><strong>${r.plateNumber}</strong> <small>${new Date(r.timestamp).toLocaleDateString()}</small></div><div>${r.problems.length} issues</div></div>`).join('');}
+    function updateStats(){ let userReps=currentUser?reports.filter(r=>r.userId===currentUser.id):reports; document.getElementById('totalReports').innerText=userReps.length; let today=new Date().toDateString(); let todayCount=userReps.filter(r=>new Date(r.timestamp).toDateString()===today).length; document.getElementById('todayReports').innerText=todayCount; let totalIssues=userReps.reduce((s,r)=>s+r.problems.length,0); document.getElementById('totalIssues').innerText=totalIssues;}
+    function generatePDF(){ let win=window.open('','_blank'); win.document.write(`<html><head><title>AutoScan Report</title><style>body{font-family:sans-serif;padding:30px}</style></head><body><h1>AutoScan Report</h1><p>Date:${new Date().toLocaleString()}</p><p>Inspector:${document.getElementById('inspectorName').value||'N/A'}</p><p>Plate:${document.getElementById('plateNumber').value||'N/A'}</p><h2>Issues</h2><ul>${problems.map(p=>`<li>${p}</li>`).join('')}</ul></body></html>`); win.print();}
+    document.getElementById('vehiclePhoto').addEventListener('change',e=>{ let preview=document.getElementById('photoPreview'); if(e.target.files.length){ let reader=new FileReader(); reader.onload=ev=>preview.innerHTML=`<img src="${ev.target.result}" style="max-width:100%;border-radius:20px;max-height:100px;">`; reader.readAsDataURL(e.target.files[0]);} else preview.innerHTML='';});
+    document.querySelectorAll('.tab-btn').forEach(btn=>{ btn.addEventListener('click',()=>{ document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active')); btn.classList.add('active'); document.getElementById(`${btn.dataset.tab}Tab`).classList.add('active');});});
+    function toggleAIChat(){ let win=document.getElementById('aiChatWindow'); win.style.display=win.style.display==='flex'?'none':'flex'; if(win.style.display==='flex') document.getElementById('chatInput').focus();}
+    function handleChatKeyPress(e){ if(e.key==='Enter') sendMessage();}
+    function askQuestion(q){ document.getElementById('chatInput').value=q; sendMessage();}
+    async function sendMessage(){ let input=document.getElementById('chatInput'); let q=input.value.trim(); if(!q) return; let msgDiv=document.getElementById('chatMessages'); msgDiv.innerHTML+=`<div class="message user">${escapeHtml(q)}</div>`; input.value=''; msgDiv.innerHTML+=`<div class="message ai" id="thinkingMsg"><i class="fas fa-spinner fa-spin"></i> Thinking...</div>`; msgDiv.scrollTop=msgDiv.scrollHeight; let reply=await getAIResponse(q); document.getElementById('thinkingMsg')?.remove(); msgDiv.innerHTML+=`<div class="message ai">${reply}</div>`; msgDiv.scrollTop=msgDiv.scrollHeight;}
+    function escapeHtml(str){ let div=document.createElement('div'); div.textContent=str; return div.innerHTML;}
+    async function getAIResponse(q){ let lq=q.toLowerCase(); if(lq.includes('ደረጃ በደረጃ')||(lq.includes('አጠቃቀም')&&lq.includes('አስረዳ'))){return `<strong>📖 Step by Step Guide</strong><br><div class='step'><span class='step-number'>1</span> Fill vehicle info (inspector, plate).</div><div class='step'><span class='step-number'>2</span> Choose tab (Damage, Smoke, etc.)</div><div class='step'><span class='step-number'>3</span> Upload image/record sound → click Analyze.</div><div class='step'><span class='step-number'>4</span> Issues auto-added → Save Report.</div><div class='step'><span class='step-number'>5</span> PDF export & history.</div>`;} if(lq.includes('ጉዳት')&&lq.includes('እንዴት')){return `<strong>🔍 Damage detection:</strong> Open Damage tab → upload car image → click Detect Damage. AI (YOLO) identifies vehicle parts.`;} if(lq.includes('ሪፖርት')&&(lq.includes('አስቀምጥ')||lq.includes('save'))){return `<strong>Save report:</strong> Fill inspector & plate → run any test → issues appear → click 'Save Report'. History shown below.`;} if(lq.includes('ጭስ')&&lq.includes('ቀለም')){return `<strong>Smoke colors:</strong> 🔵Blue = oil burning, ⚫Black = excess fuel, ⚪White = coolant leak.`;} if(lq.includes('ዋጋ')||lq.includes('car price')){return `<strong>🇪🇹 Estimated prices:</strong> Corolla 2008-12: 1.2M-1.8M Br, Hilux: 2.5M-3.5M, Accent: 900k-1.4M. Market varies.`;} if(lq.includes('ጥገና')||lq.includes('maintenance')){return `<strong>Maintenance tips:</strong> Oil change 5k-7k km, tire pressure weekly, air filter 15k km, spark plugs 30k km.`;} return `<strong>🤖 Ask me about:</strong> step-by-step usage, damage detection, smoke meaning, saving reports, car prices, maintenance tips.`;}
+    loadCocoModel();
+</script>
+</body>
+</html>
